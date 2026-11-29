@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topple Yard — Physics Sandbox</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #22303c;
+    color: #eef2f5;
+    font-family: "Trebuchet MS", Verdana, sans-serif;
+  }
+  #app { width: 1280px; margin: 0 auto; padding: 10px 0 16px; }
+  header {
+    display: flex; align-items: baseline; gap: 14px;
+    padding: 2px 6px 8px;
+  }
+  header h1 { margin: 0; font-size: 30px; letter-spacing: 1px; color: #ffd94d; }
+  header h1 span { color: #eef2f5; font-size: 18px; letter-spacing: 0; }
+  #mode-name { margin-left: auto; font-size: 16px; color: #9fd0ff; font-weight: bold; }
+  #toolbar, #modes, #actions {
+    display: flex; gap: 6px; align-items: center;
+    padding: 6px; background: #31424f; border-radius: 8px; margin-bottom: 6px;
+  }
+  #toolbar button, #modes button, #actions button {
+    font-family: inherit; font-size: 14px; font-weight: bold;
+    color: #eef2f5; background: #46586a;
+    border: 2px solid #5b7086; border-radius: 6px;
+    padding: 7px 12px; cursor: pointer;
+  }
+  #toolbar button:hover, #modes button:hover, #actions button:hover { background: #55697d; }
+  #toolbar button.active, #modes button.active {
+    background: #d9a03c; border-color: #ffd94d; color: #241a05;
+  }
+  #toolbar .sep { width: 2px; align-self: stretch; background: #5b7086; margin: 2px 4px; }
+  #toolbar .lbl, #actions .lbl { font-size: 13px; color: #b8c7d4; padding: 0 4px; }
+  #hud {
+    display: flex; gap: 22px; align-items: center;
+    padding: 6px 10px; font-size: 15px;
+  }
+  #hud #goal { color: #ffd94d; font-weight: bold; }
+  #hud #hint { color: #b8c7d4; font-size: 13px; }
+  #hud .stat { margin-left: auto; display: flex; gap: 18px; font-weight: bold; }
+  #stage { position: relative; width: 1280px; height: 800px; }
+  canvas {
+    display: block; width: 1280px; height: 800px;
+    background: #7fb5e8; border-radius: 8px;
+    touch-action: none; cursor: crosshair;
+  }
+  #overlay {
+    position: absolute; inset: 0; display: flex;
+    align-items: center; justify-content: center;
+    background: rgba(20, 30, 40, 0.55); border-radius: 8px;
+  }
+  #overlay.hidden { display: none; }
+  #overlay .card {
+    background: #f4ead2; color: #2a2118; border-radius: 12px;
+    padding: 28px 36px; text-align: center; max-width: 520px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  }
+  #overlay h2 { margin: 0 0 8px; font-size: 30px; color: #8a5c2e; }
+  #overlay p { margin: 6px 0; font-size: 16px; }
+  #overlay .score { font-size: 22px; font-weight: bold; }
+  #overlay button {
+    margin-top: 14px; font-family: inherit; font-size: 17px; font-weight: bold;
+    background: #d9a03c; border: 2px solid #8a5c2e; border-radius: 8px;
+    padding: 10px 22px; cursor: pointer;
+  }
+  footer { padding: 8px 6px 0; font-size: 13px; color: #8fa3b3; }
+  footer b { color: #b8c7d4; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>TOPPLE YARD <span>— a physics sandbox</span></h1>
+    <div id="mode-name">Free Play</div>
+  </header>
+
+  <div id="modes">
+    <span class="lbl">Mode:</span>
+    <button data-mode="free" class="active">Free Play</button>
+    <button data-mode="tower">Tower Challenge</button>
+    <button data-mode="knockdown">Knockdown</button>
+    <button data-mode="bridge">Bridge Challenge</button>
+  </div>
+
+  <div id="toolbar">
+    <span class="lbl">Build:</span>
+    <button data-tool="block" class="active" title="Block (1)">Block [1]</button>
+    <button data-tool="beam" title="Beam (2)">Beam [2]</button>
+    <button data-tool="ball" title="Ball (3)">Ball [3]</button>
+    <button data-tool="wheel" title="Wheel (4)">Wheel [4]</button>
+    <button data-tool="rope" title="Rope (5)">Rope [5]</button>
+    <span class="sep"></span>
+    <button data-tool="bomb" title="Bomb (B)">Bomb [B]</button>
+    <button data-tool="erase" title="Erase (E)">Erase [E]</button>
+  </div>
+
+  <div id="actions">
+    <button id="btn-undo" title="Undo (U)">Undo [U]</button>
+    <button id="btn-clear" title="Clear (C)">Clear [C]</button>
+    <button id="btn-pause" title="Pause (Space)">Pause</button>
+    <button id="btn-ball" title="Roll a ball (Bridge mode)">Roll Ball</button>
+    <button id="btn-sound">Sound on</button>
+    <span class="lbl">Drag parts with the mouse to move them.</span>
+  </div>
+
+  <div id="hud">
+    <span id="goal"></span>
+    <span id="hint"></span>
+    <span class="stat">
+      <span id="score">Score 0</span>
+      <span id="best">Best 0</span>
+      <span id="parts">Parts 0</span>
+    </span>
+  </div>
+
+  <div id="stage">
+    <canvas id="yard" width="1280" height="800"></canvas>
+    <div id="overlay" class="hidden">
+      <div class="card">
+        <h2 id="overlay-title">Challenge complete!</h2>
+        <p id="overlay-text"></p>
+        <p id="overlay-score" class="score"></p>
+        <button id="overlay-btn">Play again</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <b>How to play:</b> pick a part, click the yard to place it. Drag any part to
+    shove it around. Bombs blow things apart. In Tower mode reach the red line;
+    in Knockdown smash the star down; in Bridge mode get the ball to the flag.
+    Keys: 1–5 parts, B bomb, E erase, U undo, C clear, Space pause.
+  </footer>
+</div>
+<script src="src/physics.js"></script>
+<script src="src/parts.js"></script>
+<script src="src/levels.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/render.js"></script>
+<script src="src/tools.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>
